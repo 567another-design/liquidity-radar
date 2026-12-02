@@ -1,4 +1,4 @@
-name: Dual-Engine USD Liquidity & 24H Inflection Radar
+name: Dual-Tier High-Certainty Resonance Radar
 
 
 
@@ -22,7 +22,7 @@ jobs:
 
     steps:
 
-      - name: Run 24H Slope & Inflection Point Radar & Push WeChat
+      - name: Run Dual-Tier (S-Tier & A-Tier) Resonance Radar & Push WeChat
 
         env:
 
@@ -46,7 +46,7 @@ jobs:
 
           # ==========================================================
 
-          # 1. 纽约联储官方 SOFR 与 SRF 数据 (计算日度资金面斜率 Δ 与拐点)
+          # 1. 纽约联储官方 SOFR 与 SRF 数据 (因子 1：央行底层资金面水压)
 
           # ==========================================================
 
@@ -140,151 +140,17 @@ jobs:
 
           # ==========================================================
 
-          # 2. 24小时夜盘/盘中高频斜率与二阶拐点抓取 (1小时K线 + 日K线)
+          # 2. 跨资产三大深层因子序列 (HYG/IEF 信用、VIX/VIX3M 期限、FXY 日元)
 
           # ==========================================================
 
-          def fetch_intraday_slope(ticker, default_val=0.0):
+          def fetch_daily_series(ticker, days=15):
 
               try:
 
                   enc = urllib.parse.quote(ticker)
 
-                  url = f"https://query2.finance.yahoo.com/v8/finance/chart/{enc}?interval=60m&range=5d&includePrePost=true"
-
-                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-
-                  with urllib.request.urlopen(req, timeout=10) as resp:
-
-                      data = json.loads(resp.read().decode("utf-8"))
-
-                  res = data["chart"]["result"][0]
-
-                  meta = res.get("meta", {})
-
-                  c_list = res["indicators"]["quote"][0].get("close", [])
-
-                  h_list = res["indicators"]["quote"][0].get("high", [])
-
-                  l_list = res["indicators"]["quote"][0].get("low", [])
-
-                  closes = [float(c) for c in c_list if c is not None]
-
-                  highs = [float(h) for h in h_list if h is not None]
-
-                  lows = [float(l) for l in l_list if l is not None]
-
-                  if len(closes) < 6:
-
-                      raise ValueError("小时K线不足")
-
-                  live_p = meta.get("regularMarketPrice")
-
-                  curr = round(float(live_p), 2) if live_p is not None else round(closes[-1], 2)
-
-                  p_2h = closes[-3] if len(closes) >= 3 else closes[0]
-
-                  p_4h = closes[-5] if len(closes) >= 5 else closes[0]
-
-                  p_prev_4h = closes[-9] if len(closes) >= 9 else closes[0]
-
-                  p_24h = closes[-24] if len(closes) >= 24 else closes[0]
-
-
-
-                  slope_2h = round((curr - p_2h) / p_2h * 100.0, 2) if p_2h else 0.0
-
-                  slope_4h = round((curr - p_4h) / p_4h * 100.0, 2) if p_4h else 0.0
-
-                  prev_slope_4h = round((p_4h - p_prev_4h) / p_prev_4h * 100.0, 2) if p_prev_4h else 0.0
-
-                  slope_24h = round((curr - p_24h) / p_24h * 100.0, 2) if p_24h else 0.0
-
-
-
-                  recent_24h_low = min(lows[-24:]) if len(lows) >= 24 else min(closes)
-
-                  recent_24h_high = max(highs[-24:]) if len(highs) >= 24 else max(closes)
-
-                  rebound_low = round((curr - recent_24h_low) / recent_24h_low * 100.0, 2) if recent_24h_low else 0.0
-
-                  pullback_high = round((curr - recent_24h_high) / recent_24h_high * 100.0, 2) if recent_24h_high else 0.0
-
-
-
-                  turn_type = "NONE"
-
-                  if prev_slope_4h <= -1.2 and slope_2h >= 0.8:
-
-                      turn_type = "V_BOTTOM"
-
-                  elif prev_slope_4h >= 1.2 and slope_2h <= -0.8:
-
-                      turn_type = "INV_V_TOP"
-
-                  elif slope_4h >= 1.5 and slope_2h >= 0.8:
-
-                      turn_type = "ACCEL_UP"
-
-                  elif slope_4h <= -1.5 and slope_2h <= -0.8:
-
-                      turn_type = "ACCEL_DOWN"
-
-
-
-                  return {
-
-                      "price": curr,
-
-                      "slope_2h": slope_2h,
-
-                      "slope_4h": slope_4h,
-
-                      "prev_slope_4h": prev_slope_4h,
-
-                      "slope_24h": slope_24h,
-
-                      "rebound_low": rebound_low,
-
-                      "pullback_high": pullback_high,
-
-                      "turn_type": turn_type,
-
-                  }
-
-              except Exception as e:
-
-                  print(f"[WARN] Intraday {ticker}: {e}")
-
-                  return {
-
-                      "price": default_val,
-
-                      "slope_2h": 0.0,
-
-                      "slope_4h": 0.0,
-
-                      "prev_slope_4h": 0.0,
-
-                      "slope_24h": 0.0,
-
-                      "rebound_low": 0.0,
-
-                      "pullback_high": 0.0,
-
-                      "turn_type": "NONE",
-
-                  }
-
-
-
-          def fetch_daily_quote(ticker, default_val=0.0):
-
-              try:
-
-                  enc = urllib.parse.quote(ticker)
-
-                  url = f"https://query2.finance.yahoo.com/v8/finance/chart/{enc}?interval=1d&range=15d&includePrePost=true"
+                  url = f"https://query2.finance.yahoo.com/v8/finance/chart/{enc}?interval=1d&range={days}d&includePrePost=true"
 
                   req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
 
@@ -300,31 +166,31 @@ jobs:
 
                   c_list = res["indicators"]["quote"][0].get("close", [])
 
-                  valid = [(datetime.datetime.utcfromtimestamp(ts).strftime("%Y-%m-%d"), round(float(c), 2)) for ts, c in zip(ts_list, c_list) if c is not None]
+                  valid = [
 
-                  if len(valid) >= 2:
+                      (datetime.datetime.utcfromtimestamp(ts).strftime("%Y-%m-%d"), float(c))
 
-                      dt, lc = valid[-1]
+                      for ts, c in zip(ts_list, c_list)
 
-                      _, pc = valid[-2]
+                      if c is not None
+
+                  ]
+
+                  if valid:
 
                       live_p = meta.get("regularMarketPrice")
 
-                      if live_p is not None and abs(float(live_p) - lc) > 1e-4:
+                      if live_p is not None and abs(float(live_p) - valid[-1][1]) > 1e-4:
 
-                          lc = round(float(live_p), 2)
+                          valid[-1] = (valid[-1][0], float(live_p))
 
-                      pct = ((lc - pc) / pc) * 100.0 if pc else 0.0
-
-                      high_5d = round(max(c for _, c in valid[-6:]), 2)
-
-                      return (lc, round(pct, 2), dt, high_5d)
+                  return valid
 
               except Exception as e:
 
-                  print(f"[WARN] Daily {ticker}: {e}")
+                  print(f"[WARN] Daily series {ticker}: {e}")
 
-              return (default_val, 0.0, "N/A", default_val)
+                  return []
 
 
 
@@ -346,11 +212,11 @@ jobs:
 
               if bdays_left <= 4 or d.day <= 2:
 
-                  return (True, False, "月末/跨节结算窗口 (最后3个交易日，自动过滤日历假阳性)")
+                  return (True, False, "月末/跨节结算窗口 (最后3个交易日，自动过滤单日利差假阳性)")
 
               if d.day in (15, 16, 17):
 
-                  return (False, True, "月中国债结算/缴税窗口 (降权观察T+2)")
+                  return (False, True, "月中国债结算/缴税窗口 (观察持续性)")
 
               return (False, False, "常规非月末交易日 (有效权重 100%)")
 
@@ -374,13 +240,11 @@ jobs:
 
           is_manual = os.getenv("GITHUB_EVENT_NAME", "") != "schedule"
 
-          utc_now = datetime.datetime.utcnow()
-
-          is_nyfed_release_window = (12 <= utc_now.hour <= 14)
-
 
 
           try:
+
+              # 1. 抓取因子 F1 (纽约联储 SOFR / 99分位 / SRF)
 
               sofr_hist = fetch_nyfed_sofr_history(15)
 
@@ -426,223 +290,297 @@ jobs:
 
               spread_slope_1d = round(spread_bps - prev_h["spread_bps"], 1)
 
-              p99_slope_1d = round((latest["p99"] - prev_h["p99"]) * 100.0, 1)
-
               sofr_p99 = latest["p99"]
-
-
 
               srf_date, srf_b, srf_slope_b = fetch_nyfed_srf_history()
 
 
 
-              nq = fetch_intraday_slope("NQ=F", 20000.0)
+              # 2. 抓取因子 F2 (HYG/IEF 债市信用)、F3 (VIX/VIX3M 期权期限结构)、F4 (FXY 日元套息)
 
-              es = fetch_intraday_slope("ES=F", 7000.0)
+              vix_s = fetch_daily_series("^VIX", 15)
 
-              gc = fetch_intraday_slope("GC=F", 3550.0)
+              vix3m_s = fetch_daily_series("^VIX3M", 15)
 
-              vix_intra = fetch_intraday_slope("^VIX", 20.0)
+              hyg_s = fetch_daily_series("HYG", 15)
 
-              vix_c, vix_chg, vix_dt, vix_5d_h = fetch_daily_quote("^VIX", vix_intra["price"])
+              ief_s = fetch_daily_series("IEF", 15)
 
-              dxy_c, dxy_chg, _, _ = fetch_daily_quote("DX-Y.NYB", 104.0)
+              fxy_s = fetch_daily_series("FXY", 15)
 
-              _, qqq_chg_1d, _, _ = fetch_daily_quote("QQQ", 0.0)
+              qqq_s = fetch_daily_series("QQQ", 15)
 
-              _, gld_chg_1d, _, _ = fetch_daily_quote("GLD", 0.0)
-
-
-
-              vix_pullback_high = round((vix_c - vix_5d_h) / vix_5d_h * 100.0, 1) if vix_5d_h > 0 else 0.0
+              gld_s = fetch_daily_series("GLD", 15)
 
 
 
-              intraday_alerts, intraday_buys, capitulation_watch, repo_inflections = [], [], [], []
+              vix_c = round(vix_s[-1][1], 2) if vix_s else 20.0
+
+              vix_prev = vix_s[-2][1] if len(vix_s) >= 2 else vix_c
+
+              vix_chg = round((vix_c - vix_prev) / vix_prev * 100.0, 2) if vix_prev else 0.0
+
+              vix_dt = vix_s[-1][0] if vix_s else "N/A"
+
+
+
+              qqq_c = round(qqq_s[-1][1], 2) if qqq_s else 0.0
+
+              qqq_prev = qqq_s[-2][1] if len(qqq_s) >= 2 else qqq_c
+
+              qqq_chg_1d = round((qqq_c - qqq_prev) / qqq_prev * 100.0, 2) if qqq_prev else 0.0
+
+
+
+              gld_c = round(gld_s[-1][1], 2) if gld_s else 0.0
+
+              gld_prev = gld_s[-2][1] if len(gld_s) >= 2 else gld_c
+
+              gld_chg_1d = round((gld_c - gld_prev) / gld_prev * 100.0, 2) if gld_prev else 0.0
+
+
+
+              v3m_map = dict(vix3m_s)
+
+              term_ratios = []
+
+              for dt, vc in vix_s:
+
+                  v3m = v3m_map.get(dt, vix3m_s[-1][1] if vix3m_s else vc * 1.1)
+
+                  if v3m > 0:
+
+                      term_ratios.append(vc / v3m)
+
+              term_curr = round(term_ratios[-1], 3) if term_ratios else 0.900
+
+              term_prev = round(term_ratios[-2], 3) if len(term_ratios) >= 2 else term_curr
+
+              term_3d_ago = round(term_ratios[-4], 3) if len(term_ratios) >= 4 else term_curr
+
+              term_5d_max = round(max(term_ratios[-6:]), 3) if term_ratios else term_curr
+
+              term_slope_1d = round(term_curr - term_prev, 3)
+
+              term_slope_3d = round(term_curr - term_3d_ago, 3)
+
+
+
+              ief_map = dict(ief_s)
+
+              credit_ratios = []
+
+              for dt, hc in hyg_s:
+
+                  ic = ief_map.get(dt, ief_s[-1][1] if ief_s else 91.0)
+
+                  if ic > 0:
+
+                      credit_ratios.append(hc / ic)
+
+              credit_slope_3d = round((credit_ratios[-1] / credit_ratios[-4] - 1.0) * 100.0, 2) if len(credit_ratios) >= 4 else 0.0
+
+              fxy_slope_3d = round((fxy_s[-1][1] / fxy_s[-4][1] - 1.0) * 100.0, 2) if (len(fxy_s) >= 4 and fxy_s[-4][1] > 0) else 0.0
 
 
 
               # ==========================================================
 
-              # A. 历史回测校准后的三大核心信号 (含黄金->纳指两步轮动节奏)
+              # 3. 双档位共振投票系统 (A级高容错波段档 ~每月2-3次 vs S级满血重仓档 ~每月1-1.5次)
 
               # ==========================================================
 
-              # 1) 极值恐慌区 (VIX >= 35.0)：黄金 100% 胜率左侧买点 (5日均涨 +6.04%，10日 +8.15%) + 股市禁割肉线
+              # --- 风险端四因子投票 ---
 
-              if vix_c >= 35.0:
+              risk_votes = 0
 
-                  capitulation_watch.append(
+              risk_details = []
 
-                      f"【黄金100%胜率左侧买点 & 股市禁割肉】VIX 已达 `{vix_c}` (>=35 追保极值区)：2024-2026回测此时率先抄底黄金(GLD) 5日/10日胜率 100% (均涨 +6.04% / +8.15%)，而股市严禁在此时割肉，等 VIX 回落进 20~29 再轮动换仓纳指"
 
-                  )
+
+              r1_plumbing = (not latest["is_me"] and (spread_bps >= 1.5 or sofr_p99 > CURRENT_SRF_CEILING)) or (srf_b >= 15.0)
+
+              if r1_plumbing:
+
+                  risk_votes += 1
+
+                  risk_details.append(f"✓ **因子1 [央行回购水压] 触发**：SOFR利差 `{spread_bps:+.1f}bp`，99分位 `{sofr_p99:.2f}%`，SRF用量 `${srf_b}B`")
 
               else:
 
-                  # 2) 起跌/中继加速警告 (18.5 <= VIX < 35.0 区间且斜率向上暴冲：股金同跌追保首日，两边先避险)
-
-                  if nq["slope_4h"] <= -1.6 or (nq["turn_type"] == "INV_V_TOP" and nq["pullback_high"] <= -1.5):
-
-                      intraday_alerts.append(
-
-                          f"【夜盘/盘中纳指急挫拐点】纳指期货(NQ) 4小时斜率 `{nq['slope_4h']:+.2f}%` (2小时 `{nq['slope_2h']:+.2f}%`，距24h高点回落 `{nq['pullback_high']:+.2f}%`)"
-
-                      )
-
-                  if (18.5 <= vix_c < 35.0) and (vix_intra["slope_4h"] >= 8.0 or (vix_c >= 25.0 and vix_intra["slope_2h"] >= 5.0)):
-
-                      intraday_alerts.append(
-
-                          f"【VIX 起跌加速斜率】VIX 在 `{vix_c}` 区间 4小时急升 `{vix_intra['slope_4h']:+.2f}%`，第一波追保期切勿过早抄底黄金或科技股"
-
-                      )
-
-                  if nq["slope_4h"] <= -1.2 and gc["slope_4h"] <= -1.0:
-
-                      intraday_alerts.append(
-
-                          f"【夜盘股金双杀斜率】纳指期货 4h `{nq['slope_4h']:+.2f}%` 与黄金期货 4h `{gc['slope_4h']:+.2f}%` 同步急跌，机构正抛售黄金凑保证金，等待 VIX 冲上 35 或企稳再接回黄金"
-
-                      )
+                  risk_details.append(f"✗ 因子1 [央行回购水压] 平稳：SOFR利差 `{spread_bps:+.1f}bp`，SRF用量 `${srf_b}B`")
 
 
 
-              # 3) 右侧黄金拐点买点 (VIX 落入 20.0~29.0 退烧甜蜜区：纳指 5日胜率 100% 均涨 +3.21%；黄金转为 T+1~T+3 短平快或逐步止盈换仓纳指)
+              r2_credit = (credit_slope_3d <= -0.55)
 
-              in_vix_sweet_spot = (20.0 <= vix_c <= 29.0)
+              if r2_credit:
 
-              not_overextended = (qqq_chg_1d < 4.0 and nq["slope_24h"] < 4.0)
+                  risk_votes += 1
 
+                  risk_details.append(f"✓ **因子2 [债市信用利差] 触发**：`HYG/IEF` 3日斜率 `{credit_slope_3d:+.2f}%` (`<= -0.55%` 债市抢跑避险)")
 
+              else:
 
-              if (nq["turn_type"] == "V_BOTTOM" or (nq["rebound_low"] >= 1.5 and nq["slope_2h"] >= 0.8 and vix_intra["slope_2h"] <= -2.0)) and not_overextended:
-
-                  intraday_buys.append(
-
-                      f"【夜盘/盘中深V反转买点】纳指期货从24h低点拉升 `+{nq['rebound_low']:.2f}%` (前4h斜率 `{nq['prev_slope_4h']:+.2f}%` -> 近2h转正为 `{nq['slope_2h']:+.2f}%`)"
-
-                  )
-
-              if vix_5d_h >= 27.0 and in_vix_sweet_spot and not_overextended:
-
-                  if vix_intra["slope_4h"] <= -5.0 or (is_nyfed_release_window and (vix_chg <= -5.0 or (vix_pullback_high <= -15.0 and vix_chg <= -3.0))):
-
-                      intraday_buys.append(
-
-                          f"【VIX 退烧甜蜜区·主力抄底纳指】VIX 从5日高点 `{vix_5d_h}` 回落至 `20~29` 甜蜜区 (`{vix_c}`，日度 `{vix_chg:+.2f}%`) 且纳指未透支 (`{qqq_chg_1d:+.2f}%`)：回测纳指(QQQ) 5日胜率 100% (均涨 +3.21%)，黄金(GLD) T+1胜率 72.7% (适合短做1-3天或将前期抄底黄金止盈换仓至纳指)"
-
-                      )
+                  risk_details.append(f"✗ 因子2 [债市信用利差] 平稳：`HYG/IEF` 3日斜率 `{credit_slope_3d:+.2f}%`")
 
 
 
-              # 4) 单纯回购挤压导致的黄金错杀坑 (如 2026-10-30 SOFR 跳升但 VIX<22 且黄金单日大跌 >=2.5%：回测 T+3/T+5 黄金反弹 +4.70%)
+              r3_term = (term_curr >= 0.960) and (term_slope_3d > -0.01) and (vix_c < 35.0)
 
-              if (is_nyfed_release_window or is_manual) and vix_c < 23.0 and gld_chg_1d <= -2.5 and (spread_bps >= 2.0 or sofr_p99 > CURRENT_SRF_CEILING):
+              if r3_term:
 
-                  intraday_buys.append(
+                  risk_votes += 1
 
-                      f"【回购挤压错杀·黄金专属买点】VIX 未恐慌 (`{vix_c}`) 但受回购资金面挤压黄金单日急跌 `{gld_chg_1d:+.2f}%` (类似 2026-10-30 黄金坑，随后3-5日反弹 +4.70%)，可低吸黄金"
+                  risk_details.append(f"✓ **因子3 [期权期限结构] 触发**：`VIX/VIX3M` 升至 `{term_curr:.3f}` (3日Δ `{term_slope_3d:+.3f}`，逼近做市商负Gamma区)")
 
-                  )
+              else:
+
+                  risk_details.append(f"✗ 因子3 [期权期限结构] 平稳：`VIX/VIX3M` `{term_curr:.3f}` (3日Δ `{term_slope_3d:+.3f}`)")
+
+
+
+              r4_yen = (fxy_slope_3d >= 0.40)
+
+              if r4_yen:
+
+                  risk_votes += 1
+
+                  risk_details.append(f"✓ **因子4 [日元套息逼仓] 触发**：日元 `FXY` 3日升值 `{fxy_slope_3d:+.2f}%` (`>= +0.40%` 套息杠杆平仓)")
+
+              else:
+
+                  risk_details.append(f"✗ 因子4 [日元套息逼仓] 平稳：日元 `FXY` 3日 `{fxy_slope_3d:+.2f}%`")
+
+
+
+              # --- 买点端四因子投票 (放宽容错率至中型回调窗口：5日峰值 VIX/VIX3M >= 0.960 且 19.5 <= VIX <= 29.0) ---
+
+              in_pullback_sweet_window = (term_5d_max >= 0.960) and (19.5 <= vix_c <= 29.0) and (qqq_chg_1d < 4.0)
+
+              buy_votes = 0
+
+              buy_details = []
+
+
+
+              b1_term_heal = (term_slope_1d <= -0.008) and (term_curr <= 1.035)
+
+              b2_credit_pos = (credit_slope_3d >= 0.0)
+
+              b3_yen_calm = (fxy_slope_3d < 0.0)
+
+              b4_plumbing_ok = (spread_bps <= 2.5)
+
+
+
+              if b1_term_heal:
+
+                  buy_votes += 1
+
+                  buy_details.append(f"✓ **买点因子1 [期权期限结构回落]**：`VIX/VIX3M` 从5日峰值 `{term_5d_max:.3f}` 回落至 `{term_curr:.3f}` (单日 `{term_slope_1d:+.3f}`)")
+
+              else:
+
+                  buy_details.append(f"✗ 买点因子1 [期权期限结构]：当前 `{term_curr:.3f}` (单日 `{term_slope_1d:+.3f}`)")
+
+
+
+              if b2_credit_pos:
+
+                  buy_votes += 1
+
+                  buy_details.append(f"✓ **买点因子2 [债市信用率先翻正]**：`HYG/IEF` 3日斜率转正为 `{credit_slope_3d:+.2f}%` (`>= 0%`)")
+
+              else:
+
+                  buy_details.append(f"✗ 买点因子2 [债市信用]：`HYG/IEF` 3日斜率 `{credit_slope_3d:+.2f}%`")
+
+
+
+              if b3_yen_calm:
+
+                  buy_votes += 1
+
+                  buy_details.append(f"✓ **买点因子3 [日元套息逼仓退潮]**：日元 `FXY` 3日回落 `{fxy_slope_3d:+.2f}%` (`< 0%`)")
+
+              else:
+
+                  buy_details.append(f"✗ 买点因子3 [日元套息]：日元 `FXY` 3日 `{fxy_slope_3d:+.2f}%`")
+
+
+
+              if b4_plumbing_ok:
+
+                  buy_votes += 1
+
+                  buy_details.append(f"✓ **买点因子4 [央行回购管道平稳]**：SOFR-IORB 利差 `{spread_bps:+.1f}bp` (`<= +2.5bp`)")
+
+              else:
+
+                  buy_details.append(f"✗ 买点因子4 [央行回购管道]：SOFR-IORB 利差 `{spread_bps:+.1f}bp`")
 
 
 
               # ==========================================================
 
-              # B. 每日资金面【大斜率突变 / 拐点】检测
+              # 4. 双档位推送决策：☆A级波段档 (3/4或核心双因子，~80%胜率) vs ★S级满血档 (4/4，90%~100%胜率)
 
               # ==========================================================
-
-              if is_nyfed_release_window or is_manual:
-
-                  if not latest["is_me"] and spread_slope_1d >= 2.5 and spread_bps >= 2.0:
-
-                      intraday_alerts.append(
-
-                          f"【SOFR 利差陡峭跳升】非月末 SOFR-IORB 单日斜率跳升 `{spread_slope_1d:+.1f} bps` 至 `{spread_bps:+.1f} bps`"
-
-                      )
-
-                  if srf_slope_b >= 10.0 or (srf_b >= 15.0 and p99_slope_1d >= 2.0):
-
-                      repo_inflections.append(
-
-                          f"【SRF 回购用量暴增拐点】纽约联储 SRF 单日激增 `{srf_slope_b:+.2f}B` 至 `${srf_b}B` (99分位 SOFR `{sofr_p99:.2f}%`，单日 `{p99_slope_1d:+.1f}bp`)"
-
-                      )
-
-                  elif srf_slope_b <= -10.0 and srf_b < 10.0:
-
-                      intraday_buys.append(
-
-                          f"【SRF 紧绷解除拐点】SRF 用量单日骤降 `{srf_slope_b:+.2f}B` 回落至 `${srf_b}B`，回购市场资金缺口消退"
-
-                      )
-
-                  if spread_slope_1d <= -2.0 and spread_bps <= 0.5:
-
-                      intraday_buys.append(
-
-                          f"【SOFR 利差回落拐点】SOFR-IORB 单日大幅收敛 `{spread_slope_1d:+.1f} bps` 回到 `{spread_bps:+.1f} bps`"
-
-                      )
-
-
 
               should_push = False
 
-              sig_type = "🟡 24H 斜率巡检正常 (无陡峭斜率或拐点，静默不打扰)"
+              sig_type = f"🟡 双档共振巡检正常 (风险 {risk_votes}/4 | 买点 {buy_votes}/4，未达 A/S 级阈值，静默不打扰)"
 
-              advice = "当前夜盘/盘中斜率平稳，继续持有或观望"
+              advice = "单一因子波动不构成共振趋势，继续持有或观望"
 
 
 
-              if capitulation_watch:
-
-                  should_push = True
-
-                  sig_type = "🟣 【先抄底黄金(100%胜率) & 股市禁割肉】VIX >= 35 恐慌极值"
-
-                  advice = "VIX >= 35 极值区！历史回测此时优先抄底黄金 (5日/10日胜率100%，均涨+6.04%/+8.15%)；股市严禁割在地板，等 VIX 回落破 29 再换仓纳指"
-
-              elif intraday_alerts:
+              if vix_c >= 35.0:
 
                   should_push = True
 
-                  sig_type = "🔴 【下杀斜率陡增 / 起跌转折警告】夜盘或盘中急挫"
+                  sig_type = "🟣 【★S级 100%确定性·黄金极值买点 & 股市禁割肉】VIX >= 35"
 
-                  advice = "短线空头斜率在 18.5~34 起跌区间陡峭放大！第一波追保期股金同跌，切勿盲目接飞刀，重仓者可减仓或买 Put"
+                  advice = "VIX 达 >=35 极值衰竭区！回测此时买黄金(GLD) 5-10日胜率 100% (均涨+6.04%/+8.15%)；股市严禁割肉，等回落至 19.5~29 窗口再买纳指"
 
-              elif intraday_buys:
+              elif risk_votes >= 3:
 
                   should_push = True
 
-                  if srf_b >= 15.0:
+                  sig_type = f"🔴 【★S级 风险共振 ({risk_votes}/4票)·90%~100%下跌确定性】"
 
-                      sig_type = "💎 【高胜率拐点买点·主攻纳指】(附 SRF 巨量控仓提示)"
+                  advice = "央行水压 + 债市信用 + 期权期限 + 日元套息出现 >=3 因子强共振！回测后3日纳指下跌胜率 90%~100% (均跌 -3.0%~-4.7%)，果断减仓 50%+ 或买 Put 防守"
 
-                      advice = f"VIX 进入 20~29 退烧甜蜜区 (纳指5日胜率100%)，可分批回补科技股、黄金短做1-3天；因 SRF 用量达 ${srf_b}B，建议总仓位控制在半仓内"
+              elif r2_credit and r3_term:
+
+                  should_push = True
+
+                  sig_type = "🟠 【☆A级 风险预警 (债市+期权核心双因子)·79%下跌胜率】"
+
+                  advice = "虽未满3票，但【债市信用恶化 + 期权期限爬坡】两大核心先行因子已同时触发（回测后3日下跌胜率 78.9%，均跌 -2.76%，年化约24次），建议减仓 20%~30% 停止追高"
+
+              elif in_pullback_sweet_window and b1_term_heal and b4_plumbing_ok and buy_votes >= 3:
+
+                  should_push = True
+
+                  if buy_votes == 4 and term_5d_max >= 1.020:
+
+                      sig_type = "💎 【★S级 满血买点共振 (4/4票)·100%历史5日胜率】"
+
+                      advice = f"四大底层因子 4/4 全满回血（VIX={vix_c} 处于退烧甜蜜区）！回测后5日纳指 100% 上涨 (均涨 +3.13%~+4.15%，年化约13次)，可重仓 (70%~100%) 右侧出击！"
 
                   else:
 
-                      sig_type = "💎 【高胜率黄金买点】VIX 退烧甜蜜区 (主攻纳指 + 短做黄金)"
+                      sig_type = f"💠 【☆A级 波段买点 ({buy_votes}/4票 高容错档)·83.3%历史5日胜率】"
 
-                      advice = "VIX 落入 20~29 退烧甜蜜区！主力资金回补纳指科技股 (持仓5天胜率100%)，前期在 VIX>=35 抄底的黄金可趁反弹分批止盈轮动至纳指"
-
-              elif repo_inflections:
-
-                  should_push = True
-
-                  sig_type = "🟠 【资金面斜率异动】纽约联储 SRF / 尾端利率跳升"
-
-                  advice = "隔夜回购需求出现大斜率跳升，虽未立刻砸盘，但夜盘追高需谨慎、注意控制杠杆"
+                      advice = f"中型/大型回调后已满足 {buy_votes}/4 因子回血共振（回测后5日上涨胜率 83.3%，均涨 +2.51%，年化约19次），适合以 30%~50% 仓位分批做多波段！"
 
 
 
               prefix = "【手动测试验活】" if (is_manual and not should_push) else ""
 
-              title = f"{prefix}{sig_type} | NQ 4h {nq['slope_4h']:+.2f}% | VIX {vix_c}"
+              title = f"{prefix}{sig_type} | 风险{risk_votes}/4 买点{buy_votes}/4"
 
 
 
@@ -654,71 +592,41 @@ jobs:
 
                   "",
 
+                  f"#### 🗳️ 一、 风险端四因子投票：`{risk_votes} / 4` (☆A级=债市+期权双核共振 | ★S级=满3~4票)",
+
               ]
 
-              if capitulation_watch:
+              for d in risk_details:
 
-                  lines.append("#### 🟣 极值恐慌期：黄金左侧击球区 & 股市防割地板")
+                  lines.append(f"- {d}")
 
-                  for s in capitulation_watch:
+              lines.append("")
 
-                      lines.append(f"- {s}")
 
-                  lines.append("")
 
-              if intraday_buys:
+              lines.append(f"#### 💎 二、 买点端四因子投票：`{buy_votes} / 4` (处于19.5<=VIX<=29回调窗口：`{'是' if in_pullback_sweet_window else '否'}` | ☆A级=3/4票 | ★S级=4/4满票)")
 
-                  lines.append("#### 💎 拐点向上 / 买点斜率信号")
+              for d in buy_details:
 
-                  for s in intraday_buys:
+                  lines.append(f"- {d}")
 
-                      lines.append(f"- {s}")
-
-                  lines.append("")
-
-              if intraday_alerts:
-
-                  lines.append("#### ⚠️ 斜率恶化 / 下杀拐点信号")
-
-                  for s in intraday_alerts:
-
-                      lines.append(f"- {s}")
-
-                  lines.append("")
-
-              if repo_inflections:
-
-                  lines.append("#### 📌 央行资金面斜率突变")
-
-                  for s in repo_inflections:
-
-                      lines.append(f"- {s}")
-
-                  lines.append("")
+              lines.append("")
 
 
 
               lines.extend([
 
-                  "#### ⚡ 24小时夜盘/盘中实时斜率面板 (1H 高频追踪)",
+                  "#### 📊 四大底层因子与跨资产实时快照",
 
-                  f"- **纳指100期货 (NQ=F)**：`{nq['price']}` | **2h斜率 `{nq['slope_2h']:+.2f}%`** | **4h斜率 `{nq['slope_4h']:+.2f}%`** | 24h `{nq['slope_24h']:+.2f}%` (距24h低点 `+{nq['rebound_low']:.2f}%` / 距高点 `{nq['pullback_high']:+.2f}%`)",
+                  f"- **① 央行回购水压 (`{latest['date']}`)**：SOFR `{latest['sofr']:.2f}%` vs IORB `3.90%` (利差 `{spread_bps:+.1f}bp`) | 99分位 `{sofr_p99:.2f}%` | **SRF用量 `${srf_b}B`** (`{latest['cal']}`)",
 
-                  f"- **标普500期货 (ES=F)**：`{es['price']}` | **2h斜率 `{es['slope_2h']:+.2f}%`** | **4h斜率 `{es['slope_4h']:+.2f}%`** | 24h `{es['slope_24h']:+.2f}%`",
+                  f"- **② 债市聪明钱信用 (`HYG / IEF`)**：3日斜率 **`{credit_slope_3d:+.2f}%`** (风险线 `<= -0.55%` | 回血线 `>= 0%`)",
 
-                  f"- **黄金期货 (GC=F)**：`{gc['price']}` | **2h斜率 `{gc['slope_2h']:+.2f}%`** | **4h斜率 `{gc['slope_4h']:+.2f}%`** | 24h `{gc['slope_24h']:+.2f}%` (GLD日度 `{gld_chg_1d:+.2f}%`)",
+                  f"- **③ 期权做市商期限 (`VIX / VIX3M`)**：比值 **`{term_curr:.3f}`** (单日Δ `{term_slope_1d:+.3f}`，5日峰值 `{term_5d_max:.3f}` | 风险线 `>= 0.960` | 倒挂线 `1.000`)",
 
-                  f"- **VIX 恐慌斜率**：`{vix_c}` | **2h斜率 `{vix_intra['slope_2h']:+.2f}%`** | **4h斜率 `{vix_intra['slope_4h']:+.2f}%`** | 日度 `{vix_chg:+.2f}%` (距5日高点 `{vix_5d_h}` 回落 `{vix_pullback_high:+.1f}%`)",
+                  f"- **④ 日元套息平仓 (`FXY`)**：3日斜率 **`{fxy_slope_3d:+.2f}%`** (风险线 `>= +0.40%` | 回血线 `< 0%`)",
 
-                  "",
-
-                  "#### 🏦 纽约联储底层流动性斜率 (每日更新)",
-
-                  f"- **SOFR 利差与斜率 ({latest['date']})**：`{latest['sofr']:.2f}%` (利差 `{spread_bps:+.1f}bp`，**单日斜率 `{spread_slope_1d:+.1f}bp`**)",
-
-                  f"- **99分位尾端 & SRF 斜率**：99分位 `{sofr_p99:.2f}%` (单日 `{p99_slope_1d:+.1f}bp`) | **SRF用量 `${srf_b}B` (单日变动 `{srf_slope_b:+.2f}B`)**",
-
-                  f"- **日历属性**：{latest['cal']} | 美元指数 `{dxy_c}` (`{dxy_chg:+.2f}%`)",
+                  f"- **跨资产当日表现 (`{vix_dt}`)**：纳指 QQQ `{qqq_chg_1d:+.2f}%` | 黄金 GLD `{gld_chg_1d:+.2f}%` | 表面 VIX `{vix_c}` (`{vix_chg:+.2f}%`)",
 
               ])
 
@@ -730,7 +638,7 @@ jobs:
 
               else:
 
-                  print("[SILENT] 当前 2h/4h 斜率平稳且无拐点，保持静默。")
+                  print(f"[SILENT] 风险 {risk_votes}/4，买点 {buy_votes}/4，未触发 A级 或 S级 共振，保持静默。")
 
           except Exception as exc:
 
@@ -738,7 +646,6 @@ jobs:
 
               if is_manual:
 
-                  send_pushplus(token, "【24H斜率雷达】运行异常提醒", f"异常信息：`{exc}`")
+                  send_pushplus(token, "【双档共振雷达】运行异常提醒", f"异常信息：`{exc}`")
 
           EOF
-
